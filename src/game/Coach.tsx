@@ -1,9 +1,11 @@
+import Modal from '../Modal'
 import { useEffect, useState } from 'react'
 import Mascot, { type Mood } from './Mascot'
 
 interface Props {
   /** CSS selector of the element to spotlight. Without one, the coach is a centred card. */
   target?: string
+  inline?: boolean
   text: string
   side?: 'above' | 'below'
   /** Dim everything except the target. */
@@ -22,7 +24,7 @@ interface Box {
 }
 
 /** A mascot bubble that points at a real element, so the lesson happens on the actual screen. */
-export default function Coach({ target, text, side = 'above', dim = true, mood = 'cheer', onDismiss, dismissLabel = 'Got it', onSkip }: Props) {
+export default function Coach({ target, inline, text, side = 'above', dim = true, mood = 'cheer', onDismiss, dismissLabel = 'Got it', onSkip }: Props) {
   const [box, setBox] = useState<Box | null>(null)
   const [vp, setVp] = useState({ w: window.innerWidth, h: window.innerHeight })
 
@@ -62,13 +64,15 @@ export default function Coach({ target, text, side = 'above', dim = true, mood =
     </div>
   )
 
+  if (inline) return <div className="coach-inline" aria-live="polite">{bubble}</div>
+
   if (!target || !box) {
     // No target (intro, or the target is not on screen yet): a centred card.
     if (target && !box) return null
     return (
-      <div className="coach-center" role="dialog" aria-modal="true">
+      <Modal className="coach-center" label="Cooking tutorial" close={onDismiss}>
         {bubble}
-      </div>
+      </Modal>
     )
   }
 

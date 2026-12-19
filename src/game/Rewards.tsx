@@ -1,3 +1,4 @@
+import Modal from '../Modal'
 import { useState } from 'react'
 import CustomerPortrait, { ASHLYNDIA, CUSTOMERS, KITSUNE } from './Customers'
 import { anyMilestoneReady, festivalFor, prizeItem, MILESTONES, milestoneReady, type Boosters, type FestivalState } from './festival'
@@ -56,7 +57,7 @@ export default function Rewards({ ctx, now, onClaimDaily, onClaimGoal, onClaimWe
   })
 
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label="Rewards" onClick={onClose}>
+    <Modal className="overlay" label="Rewards" close={onClose}>
       <div className="card rewards" onClick={(e) => e.stopPropagation()}>
         <button className="xclose" aria-label="Close" onClick={onClose}>✕</button>
         <div className="tabs" role="tablist">
@@ -247,6 +248,6 @@ export default function Rewards({ ctx, now, onClaimDaily, onClaimGoal, onClaimWe
         </div>
         <div className="actions"><button className="btn primary" onClick={onClose}>Done</button></div>
       </div>
-    </div>
+    </Modal>
   )
 }

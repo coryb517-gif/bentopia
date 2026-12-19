@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import BoardKeys, { type BoardAction } from './BoardKeys'
+import { selection } from './boardAccess'
+import { useEffect, useRef, useState } from 'react'
 import { Application, Container, Graphics, Sprite as PixiSprite, Texture } from 'pixi.js'
 import { canExtend, chainOutcome, commitChain, grantMoves, shuffleBoard, isBomb, isWild, newGame, SIZE, suggestChain, sliceTile, tapBomb } from '../sim/engine'
 import type { GameState, LevelDef, Tile } from '../sim/types'
@@ -59,6 +61,9 @@ interface Particle {
 const BURST = [0xffc233, 0xf2a0a8, 0x7fa650, 0xffffff]
 
 export default function BoardView({ level, seed, onState, onPreview, onMerge, onBomb, onLucky, knife, onKnife, grant, shuffle, hint, ping }: Props) {
+  const keyboard = useRef<((action: BoardAction) => void) | null>(null)
+  const [board, setBoard] = useState<{ state: GameState; path: number[] }>()
+  const [message, setMessage] = useState('')
   const shuffleRef = useRef<(() => void) | null>(null)
   const grantRef = useRef<((n: number) => void) | null>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -91,6 +96,7 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
         app.destroy(true, { children: true })
         return
       }
+      app.canvas.setAttribute('aria-hidden', 'true')
       el.appendChild(app.canvas)
       app.canvas.style.touchAction = 'none'
 
@@ -116,6 +122,7 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
       let hintFor: GameState | null = null
       let particles: Particle[] = []
       cb.current.onState(state)
+      setBoard({ state, path: [] })
 
       const center = (i: number) => ({ x: pad + ((i % SIZE) + 0.5) * cell, y: pad + (Math.floor(i / SIZE) + 0.5) * cell })
 
@@ -312,6 +319,8 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
       }
 
       const drawPath = () => {
+        setBoard({ state, path: [...path] })
+        setMessage(path.length ? path.length + ' selected.' + (chainOutcome(state, path) ? ' Select the last tile again to merge.' : '') : 'Selection cleared.')
         lines.clear()
         if (path.length > 1) {
           const pts = path.map(center)
@@ -431,6 +440,35 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
         drawPath()
       }
 
+      keyboard.current = (action) => {
+        if (dragging || state.status !== 'playing') return
+        lastInput = performance.now()
+        if (action === 'undo' || action === 'clear') {
+          if (action === 'undo') path.pop()
+          else path = []
+          drawPath()
+          return
+        }
+        if (cb.current.knife) {
+          const before = state
+          slice(action)
+          setMessage(before === state ? 'Choose a raw ingredient.' : 'Ingredient sliced.')
+          return
+        }
+        switch (selection(state, path, action)) {
+          case 'blocked': setMessage('Choose a tile that is not blocked or frozen.'); break
+          case 'bomb': detonate(action); setMessage('Flavor Bomb activated.'); break
+          case 'commit': commit(); setMessage('Chain merged.'); break
+          case 'step': step(action); break
+          case 'start':
+            path = [action]
+            popSound(1)
+            drawPath()
+            break
+          case 'invalid':
+            setMessage('Choose a matching neighbor or press Escape to start over.')
+        }
+      }
       const down = (e: PointerEvent) => {
         lastInput = performance.now()
         if (state.status !== 'playing') return
@@ -475,12 +513,8 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
           drawPath()
           return detonate(i)
         }
-        if (path.length >= 3) commit()
-        else if (path.length !== 1) {
-          path = []
-          drawPath()
-        }
-        // A lone tapped tile stays selected so the player can tap the rest of the chain.
+        // Keep short selections across taps so the next tile can complete the chain.
+        if (chainOutcome(state, path)) commit()
       }
       // A finger tracing a good chain, for the tutorial and for players who pause for a while.
       let lastPing = cb.current.ping
@@ -499,6 +533,7 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
         if (hintFor !== state) {
           hintFor = state
           hintPath = suggestChain(state)
+          if (hintPath) setMessage('Hint. ' + hintPath.map(i => 'row ' + (Math.floor(i / SIZE) + 1) + ' column ' + (i % SIZE + 1)).join(', '))
         }
         if (!hintPath) return
         const pts = hintPath.map(center)
@@ -571,6 +606,7 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
 
     return () => {
       destroyed = true
+      keyboard.current = null
       teardown()
       if (inited) app.destroy(true, { children: true })
     }
@@ -586,5 +622,8 @@ export default function BoardView({ level, seed, onState, onPreview, onMerge, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shuffle?.id])
 
-  return <div ref={host} className="board-host" />
+  return <div ref={host} className="board-host">
+    {board && <BoardKeys state={board.state} path={board.path} message={message}
+      act={action => keyboard.current?.(action)} />}
+  </div>
 }

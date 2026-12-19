@@ -1,3 +1,5 @@
+import Info from './Info'
+import Modal from '../Modal'
 import { useState } from 'react'
 import type { Pref } from './audio'
 import { useInstall } from './install'
@@ -15,7 +17,7 @@ export default function SettingsSheet({ prefs, onPref, onClose }: Props) {
   const install = useInstall()
   const [help, setHelp] = useState(false)
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label="Settings" onClick={onClose}>
+    <Modal className="overlay" label="Settings" close={onClose}>
       <div className="card" onClick={(e) => e.stopPropagation()}>
         <h2>Settings</h2>
         <div className="chips">
@@ -37,10 +39,11 @@ export default function SettingsSheet({ prefs, onPref, onClose }: Props) {
             )}
           </>
         )}
+        <Info reset />
         <div className="actions">
           <button className="btn primary" onClick={onClose}>Done</button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }

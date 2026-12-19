@@ -1,3 +1,5 @@
+import Info from './game/Info'
+import Modal from './Modal'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import ArtGallery from './game/ArtGallery'
 import { svgUrl } from './game/art'
@@ -157,7 +159,7 @@ function PreLevel({ idx, stars, resting, onPlay, onClose }: { idx: number; stars
   const tip = l.luck && l.id % 3 === 1 ? TIPS[5] : l.luck && l.id % 3 === 2 ? TIPS[6] : mixed && l.id % 2 === 0 ? TIPS[4] : TIPS[l.id % 4]
   const intro = CHAPTER_RANGES.some((c) => c.from === l.id) ? CHAPTER_INTROS[chapterOf(l.id) - 1] : null
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-label={`Level ${l.id}`} onClick={onClose}>
+    <Modal className="overlay" label={`Level ${l.id}`} close={onClose}>
       <div className="card prelevel" onClick={(e) => e.stopPropagation()}>
         {intro && (
           <div className="chapterintro">
@@ -192,7 +194,7 @@ function PreLevel({ idx, stars, resting, onPlay, onClose }: { idx: number; stars
           <button className="btn ghost" onClick={onClose}>Not yet</button>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 export default function App() {
@@ -548,13 +550,6 @@ function Game() {
   }, [game])
   const unlocked = (i: number) => i === 0 || (stars[LEVELS[i - 1].id] ?? 0) > 0
 
-  // The first-merge callout covers the top of the board, so it clears itself.
-  useEffect(() => {
-    if (tut.step !== 'merged') return
-    const id = setTimeout(() => setTut((t) => (t.step === 'merged' ? { ...t, step: 'play' } : t)), 4500)
-    return () => clearTimeout(id)
-  }, [tut.step])
-
   const skipTutorial = () => {
     setTut({ step: 'done', mixedSeen: true })
     setIntro(false)
@@ -598,9 +593,9 @@ function Game() {
       />
     )
   } else if (screen === 'play' && tut.step === 'link') {
-    coachEl = <Coach target=".board-host" side="below" dim={false} text="Drag across 3 matching dishes to link them. Follow the finger!" onSkip={skipTutorial} />
+    coachEl = <Coach inline text="Link 3 rice. Drag, tap, or use arrows and Space. With keys, select the last dish again to merge." onSkip={skipTutorial} />
   } else if (screen === 'play' && tut.step === 'merged') {
-    coachEl = <Coach target=".order" side="below" dim={false} text="Brilliant! 3 rice became an onigiri. Now make 3 onigiri to fill the order." dismissLabel="Got it" onDismiss={() => setTut((t) => ({ ...t, step: 'play' }))} onSkip={skipTutorial} />
+    coachEl = <Coach inline text="You made an onigiri! Keep linking rice until you’ve served 3." dismissLabel="Got it" onDismiss={() => setTut((t) => ({ ...t, step: 'play' }))} onSkip={skipTutorial} />
   } else if (screen === 'hub' && tut.step === 'hub') {
     coachEl = <Coach target='[data-coach="decorate"]' side="above" text="This is your restaurant! Tap Decorate to make it yours." onSkip={skipTutorial} />
   } else if (screen === 'decorate' && tut.step === 'decorate') {
@@ -610,7 +605,7 @@ function Game() {
   } else if (screen === 'hub' && tut.step === 'back') {
     coachEl = <Coach target='[data-coach="play"]' side="above" text="Customers are waiting. Tap Play for your next order!" onSkip={skipTutorial} />
   } else if (screen === 'play' && tut.step === 'done' && !tut.mixedSeen && level0Mixed) {
-    coachEl = <Coach target=".order li .recipe" side="below" text="New trick! Link one of each ingredient, in any order, to make this dish." dismissLabel="Got it" onDismiss={() => setTut((t) => ({ ...t, mixedSeen: true }))} />
+    coachEl = <Coach inline text="New trick! Link one of each ingredient, in any order, to make this dish." dismissLabel="Got it" onDismiss={() => setTut((t) => ({ ...t, mixedSeen: true }))} />
   }
   const withCoach = (x: ReactNode) => (
     <>
@@ -626,7 +621,8 @@ function Game() {
         <h1>Bentopia</h1>
         <p className="tag">Sushi Merge</p>
         <button className="btn primary" onClick={playFromTitle}>Play</button>
-        <p className="fine">Link 3 or more matching dishes. Drag, or tap one at a time.</p>
+        <p className="fine">Link 3 or more matching dishes. Drag, tap, or use arrows and Space.</p>
+        <Info />
       </main>
     )
   }
@@ -861,7 +857,7 @@ function Game() {
     }
   }
 
-  return withCoach(
+  return (
     <main className="screen play">
       <header className="hud">
         <button className="btn ghost round" onClick={() => setScreen(special ? 'hub' : 'map')} aria-label="Leave level">✕</button>
@@ -876,12 +872,12 @@ function Game() {
         </div>
       </header>
 
-      <div className="customer-row">
+      {coachEl ?? <div className="customer-row">
         <CustomerPortrait customer={customer} mood={custMood} size={66} />
         <p className="ask" key={custMood}><b>{customer.name}</b>{custLine}</p>
-      </div>
+      </div>}
 
-      <section className="order" aria-label="Order">
+      <section aria-live="polite" className="order" aria-label="Order">
         <ul>
           {level.order.map((o, idx) => (
             <li key={idx} className={(game?.progress[idx] ?? 0) >= o.count ? 'done' : ''}>
@@ -899,7 +895,7 @@ function Game() {
       {combo.n >= 2 && <div key={combo.key} className={`combo c${Math.min(combo.n, 6)}`} aria-live="polite">Combo x{combo.n}!</div>}
       <div className="preview" aria-live="polite">
         {preview ? (
-          <>Release to make <img className="dish" src={svgUrl(preview.kind, preview.tier)} alt="" width={24} height={24} /> <b>{CHAINS[preview.kind].names[preview.tier]}</b></>
+          <>Ready to make <img className="dish" src={svgUrl(preview.kind, preview.tier)} alt="" width={24} height={24} /> <b>{CHAINS[preview.kind].names[preview.tier]}</b></>
         ) : (
           <>{knife.armed ? <b>Tap a raw ingredient to slice it away!</b> : game?.cells.some(isBomb) ? <b>Tap the Flavor Bomb to clear its row and column!</b> : game?.cells.some(isWild) ? <b>The Chef's Special links with any ingredient!</b> : game?.cells.some((c) => c?.sticky) ? <b>Sticky rice spreads! Clear a chain next to it.</b> : game?.cells.some((c) => c?.ice) ? 'Clear a chain next to frozen tiles to thaw them' : 'Link 3+ matching dishes'}</>
         )}
@@ -930,7 +926,7 @@ function Game() {
       </footer>
 
       {storyIntro && storyLvl && (
-        <div className="overlay" role="dialog" aria-modal="true">
+        <Modal className="overlay" label={storyLvl.title} close={() => setStoryIntro(false)}>
           <div className="card">
             <CustomerPortrait customer={customer} mood="idle" size={120} />
             <p className="ask solo"><b>{customer.name}</b>{storyLvl.intro}</p>
@@ -941,11 +937,11 @@ function Game() {
               <button className="btn ghost" onClick={() => { setStoryIntro(false); setScreen('hub') }}>Not now</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {showResult && status !== 'playing' && (
-        <div className="overlay" role="dialog" aria-modal="true">
+        <Modal className="overlay" label={status === "won" ? "Order complete" : "Out of moves"}>
           <div className="card">
             <CustomerPortrait customer={customer} mood={status === 'won' ? 'happy' : 'sad'} size={120} />
             <p className="ask solo"><b>{customer.name}</b>{custLine}</p>
@@ -1010,7 +1006,7 @@ function Game() {
               </>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   )

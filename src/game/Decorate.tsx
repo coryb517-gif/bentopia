@@ -1,3 +1,4 @@
+import Modal from '../Modal'
 import { useEffect, useRef, useState } from 'react'
 import { autoArrange, LAYOUT_STYLES, type LayoutStyle } from './layout'
 import { coinSound, levelUpSound } from './audio'
@@ -499,7 +500,7 @@ export default function Decorate({ r: root, setR: setRoot, coins, spend, earn, o
       />
 
       {levelUp && (
-        <div className="overlay" role="dialog" aria-modal="true">
+        <Modal className="overlay" label="Restaurant upgrade" close={() => setLevelUp(null)}>
           <div className="card">
             <Mascot mood="wow" size={120} />
             <h2>Level {levelUp}!</h2>
@@ -515,7 +516,7 @@ export default function Decorate({ r: root, setR: setRoot, coins, spend, earn, o
               <button className="btn primary" onClick={() => setLevelUp(null)}>Keep decorating</button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
     </main>
   )
